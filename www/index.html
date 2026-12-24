@@ -117,10 +117,41 @@ async function webSearch(q){
     .map(x=>x.replace(/^.{0,25}\d{4} [·—-] /,'').trim()).filter(x=>x.length>40&&x.length<260&&/^[A-Z0-9]/.test(x)&&/[.!?]$/.test(x)&&!/(\.\.\.|…|https?:|www\.|cookie|click|sign up|subscribe|\?$)/i.test(x));
    if(found.length)return[...new Set(found)]}catch(e){}}
  if(!reached)throw Error('offline');return[]}
-async function web(){const q=$('wq').value.trim();if(!q)return alert('Type a topic first.');
- try{const f=await webSearch(q+' facts');if(!f.length)return alert('No usable results. Try another topic.');put(f.slice(0,10).join('\n'));make()}catch(e){alert('Could not search. Check your internet.')}}
+function quizFrom(sents,topic,max){
+ const skip=/^(The|This|That|These|Those|There|When|While|After|Before|With|From|They|Each|Some|Many|Most|Also|However|Because|About|Which|Their|Here|Learn|Discover|Explore|Find|Read|What|Its|Our|Your|In|It|As|At|On|For|And|But)$/;
+ const about=topic.toLowerCase().split(/\s+/);
+ const keys=s=>{const ok=w=>!about.some(a=>a.length>2&&w.toLowerCase().includes(a));return{
+  n:(s.match(/\b\d+(?:[.,]\d+)*\b/g)||[]),
+  p:(s.slice(1).match(/\b[A-Z][a-z]{2,}(?: [A-Z][a-z]+)*/g)||[]).filter(w=>!skip.test(w.split(' ')[0])&&ok(w)),
+  w:(s.match(/\b[a-z]{7,}\b/g)||[]).filter(ok).sort((a,b)=>b.length-a.length)}};
+ const pool={n:new Set(),p:new Set(),w:new Set()},all=sents.map(s=>[s,keys(s)]);
+ all.forEach(([,k])=>{for(const x in pool)k[x].forEach(v=>pool[x].add(v))});
+ const out=[];
+ for(const type of ['n','p','w'])for(const [s,k] of shuffle(all)){
+  if(out.length>=max)return out;
+  if(!k[type].length||out.some(o=>o.s===s))continue;
+  const ans=k[type][0];
+  let others=shuffle([...pool[type]].filter(v=>!s.toLowerCase().includes(v.toLowerCase())));
+  if(type==='n'){const v=+ans.replace(/,/g,'');if(isNaN(v))continue;
+   const year=/^(1[0-9]|20)\d\d$/.test(ans),dec=(ans.split('.')[1]||'').length;
+   const pct=/%|percent/.test(s);
+   others=shuffle((year?[v-25,v-10,v-4,v+3,v+12]:pct?[v/2,v/4,v-5,v-12,v+7]:[v*2,v*3,v/2,v*10,v+1,v+5]).filter(x=>x>0&&x!==v&&(!year||x<=2026)&&(!pct||x<=100)).map(x=>ans.includes(',')?Math.round(x).toLocaleString('en-US'):x.toFixed(dec))).filter(x=>x!==ans)}
+  others=[...new Set(others)].slice(0,3);if(others.length<3)continue;
+  out.push({s,text:['Fill in the blank: '+s.replace(ans,'_____'),...shuffle(['*'+ans,...others])].join('\n')})}
+ return out}
+async function web(){const q=$('wq').value.trim(),max=+$('count').value;if(!q)return alert('Type a topic first.');
+ const b=$('wb');b.disabled=true;b.textContent='Searching…';
+ const found=new Set();let failed=false;
+ for(const extra of [' facts',' history',' explained',' interesting facts',' overview',' key information']){
+  try{(await webSearch(q+extra)).forEach(s=>found.add(s))}catch(e){failed=true;break}
+  if(found.size>=max*3)break}
+ b.disabled=false;b.textContent='Search the web';
+ const out=quizFrom([...found],q,max);
+ if(!out.length)return alert(failed?'Could not search. Check your internet.':'No usable results. Try another topic.');
+ put(out.map(o=>o.text).join('\n\n'));
+ alert(out.length<max?'Only found enough for '+out.length+' of '+max+' questions. Check them, then save.':out.length+' questions added. Check them, then save.')}
 const online=()=>`<details><summary>Get questions online (free, no account)</summary>
-<input id="wq" placeholder="Topic, e.g. Solar System">${btn('Search the web','web()','g')}
+<input id="wq" placeholder="Topic, e.g. Solar System"><label>Number of questions<select id="count" style="width:100%;font:inherit;padding:11px">${[5,10,15,20,25,30].map(n=>`<option${n===10?' selected':''}>${n}</option>`).join('')}</select></label><button id="wb" class="b g" onclick="web()">Search the web</button>
 <small>Web results can be wrong, so check them.</small></details>`;
 
 const inputs=()=>`<label>PDF, Word (.docx), Google Doc or text file<input type="file" accept=".pdf,.docx,.txt" onchange="pick(this)"></label>
