@@ -119,43 +119,15 @@ async function webSearch(q){
  if(!reached)throw Error('offline');return[]}
 async function web(){const q=$('wq').value.trim();if(!q)return alert('Type a topic first.');
  try{const f=await webSearch(q+' facts');if(!f.length)return alert('No usable results. Try another topic.');put(f.slice(0,10).join('\n'));make()}catch(e){alert('Could not search. Check your internet.')}}
-async function trivia(){const c=$('cat').value;
- try{const d=await getJSON('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986&category='+c);
-  if(d.response_code!==0||!d.results.length)throw 0;const u=decodeURIComponent;
-  put(d.results.map(x=>[u(x.question),'*'+u(x.correct_answer),...x.incorrect_answers.map(u)].join('\n')).join('\n\n'))}
- catch(e){alert('Could not get questions. Check your internet, wait 5 seconds and try again.')}}
-const norm=s=>s.toLowerCase().replace(/^(the|a|an) /,'').replace(/\s*\(.*\)/,'').replace(/s$/,'').trim();
-async function boost(){
- const src=$('src').value;let text=$('t').value;
- if(src){const r=generate(text+'\n\n'+(src==='all'?quizzes:[find(src)]).flatMap(z=>z.q).map(x=>x.a.length>1?x.q+'\n'+x.a.map((s,i)=>i===x.c?'*'+s:s).join('\n'):x.q+'\n*'+x.a[0]).join('\n\n'));text=r.text}
- else if(text.trim())text=generate(text).text;
- const qs=parse(text),terms=[...new Set(qs.map(x=>x.a[x.c]).filter(a=>a.length>2&&a.length<50&&!/^[\d\s.,%-]+$/.test(a)&&!/^(true|false|yes|no)$/i.test(a)))];
- if(!terms.length)return alert('No data to work from. Add notes or choose a saved quiz.');
- const b=$('boost');b.disabled=true;b.textContent='Looking up…';
- const out=[];let failed=0;
- for(const term of shuffle(terms).slice(0,10)){
-  try{const found=await webSearch('what is '+term+' '+($('nm').value||''));
-   const has=new RegExp('\\b'+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(es|s)?(?![a-z])','gi');
-   const hits=found.filter(x=>x.search(has)>=0),best=hits.find(x=>/\b(is|are|was|were|refers to)\b/.test(x))||hits[0];
-   if(!best)continue;
-   const others=shuffle(terms.filter(t=>norm(t)!==norm(term))).slice(0,3);
-   out.push(['What is described here? '+best.replace(has,'_____'),...(others.length?shuffle(['*'+term,...others]):[term])].join('\n'))}
-  catch(e){failed++}}
- b.disabled=false;b.textContent='Make better questions with web search';
- $('t').value=[text.trim(),...out].filter(Boolean).join('\n\n');keep();
- alert(out.length?out.length+' questions added from web search. Check them, then save.':failed?'Could not search. Check your internet.':'No usable search results found.')}
-
 const online=()=>`<details><summary>Get questions online (free, no account)</summary>
 <input id="wq" placeholder="Topic, e.g. Solar System">${btn('Search the web','web()','g')}
-<select id="cat" style="width:100%;font:inherit;padding:11px;margin:8px 0">${[[9,'General knowledge'],[17,'Science and nature'],[18,'Computers'],[19,'Math'],[21,'Sports'],[22,'Geography'],[23,'History'],[11,'Film']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select>${btn('Get 10 trivia questions','trivia()','g')}
-<small>Web results can be wrong, so check them. Trivia from Open Trivia DB (CC BY-SA).</small></details>`;
+<small>Web results can be wrong, so check them.</small></details>`;
 
 const inputs=()=>`<label>PDF, Word (.docx), Google Doc or text file<input type="file" accept=".pdf,.docx,.txt" onchange="pick(this)"></label>
 <input id="link" placeholder="Or paste a shared Google Doc link">${btn('Import link','link()','g')}
 <p>Type or import notes, then tap Make questions. You can also write your own: blank line between questions, * on the right answer.</p>
 <textarea id="t" placeholder="What is 2 + 2?&#10;3&#10;*4&#10;5"></textarea>${btn('Make questions from my notes','make()','g')}
-<select id="src" style="width:100%;font:inherit;padding:11px;margin:8px 0"><option value="">Use the text above</option><option value="all">Use all my saved quizzes</option>${quizzes.map(z=>`<option value="${z.id}">Use: ${esc(z.name)}</option>`).join('')}</select>
-<button id="boost" class="b" onclick="boost()">Make better questions with web search</button>${online()}`;
+${online()}`;
 const put=s=>{const t=$('t');t.value=(t.value.trim()?t.value.trim()+'\n\n':'')+s.trim();keep()};
 async function pick(el){const f=el.files[0];if(!f)return;try{if(/\.doc$/i.test(f.name))throw Error('Old .doc files are not supported. Save it as .docx.');put(/\.pdf$/i.test(f.name)?await pdf(await f.arrayBuffer()):/\.docx$/i.test(f.name)?await docx(await f.arrayBuffer()):await f.text())}catch(e){alert('Could not read that file. '+e.message)}el.value=''}
 async function link(){const id=$('link').value.match(/\/d\/([\w-]+)/);if(!id)return alert('Paste a Google Docs link.');
