@@ -150,8 +150,18 @@ async function web(){const q=$('wq').value.trim(),max=+$('count').value;if(!q)re
  if(!out.length)return alert(failed?'Could not search. Check your internet.':'No usable results. Try another topic.');
  put(out.map(o=>o.text).join('\n\n'));
  alert(out.length<max?'Only found enough for '+out.length+' of '+max+' questions. Check them, then save.':out.length+' questions added. Check them, then save.')}
+function overview(){const q=$('wq').value.trim();if(!q)return alert('Type a topic first.');window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank')}
+function fromOverview(){const el=$('ov'),raw=el.value.trim();if(!raw)return;
+ const sents=raw.split(/\n+|(?<=[a-z0-9)%]{2}[.!?])\s+/).map(x=>x.replace(/^[•●○■*-]\s*/,'').trim()).filter(x=>x.length>25);
+ const max=+$('count').value,out=quizFrom(sents,$('wq').value.trim(),max);
+ if(!out.length)return alert('Not enough facts in that text. Copy more of the overview and paste again.');
+ el.value='';put(out.map(o=>o.text).join('\n\n'));
+ alert(out.length+' of '+max+' questions made. Check them, then save.')}
+addEventListener('paste',e=>{if(e.target.id==='ov')setTimeout(fromOverview)});
+addEventListener('change',e=>{if(e.target.id==='ov')fromOverview()});
 const online=()=>`<details><summary>Get questions online (free, no account)</summary>
 <input id="wq" placeholder="Topic, e.g. Solar System"><label>Number of questions<select id="count" style="width:100%;font:inherit;padding:11px">${[5,10,15,20,25,30].map(n=>`<option${n===10?' selected':''}>${n}</option>`).join('')}</select></label><button id="wb" class="b g" onclick="web()">Search the web</button>
+<p>AI Overview: search, copy the overview, then come back and paste it below.</p>${btn('Open search for AI Overview','overview()','g')}<textarea id="ov" placeholder="Paste the AI Overview here"></textarea>
 <small>Web results can be wrong, so check them.</small></details>`;
 
 const inputs=()=>`<label>PDF, Word (.docx), Google Doc or text file<input type="file" accept=".pdf,.docx,.txt" onchange="pick(this)"></label>
