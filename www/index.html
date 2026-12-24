@@ -42,7 +42,24 @@ function render(){const [n,a]=view;({home,add,mix,quiz,edit,play}[n]||home)(a);c
 
 function home(){M.innerHTML='<h1>Quiz Deck</h1>'+(quizzes.map(z=>`<button class="card" onclick="go('quiz','${z.id}')"><b>${esc(z.name)}</b><small>${z.q.length} questions</small></button>`).join('')||'<p>No quizzes yet. Tap + to make your first one.</p>')+`<button id="plus" aria-label="New quiz" onclick="go('add')">+</button>`}
 
-function parse(t){return t.replace(/\r|\uFEFF/g,'').split(/\n\s*\n/).map(block=>{
+function exam(t){
+ const lines=t.replace(/\r|\uFEFF/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+ if(lines.some(l=>/^\*(?!\s)/.test(l)))return null;
+ const qs=[],key={};let cur=null,inKey=false,m;
+ for(const l of lines){
+  if(/^page\s+\d+(\s+of\s+\d+)?$/i.test(l))continue;
+  if(/^(answer\s*key|answers)\b/i.test(l)&&!/^answers?\s*[:\-]\s*\(?[A-H]\b/i.test(l)){inKey=true;cur=null;continue}
+  if(inKey){for(const k of l.matchAll(/(?:^|\s{1,}|,\s*)(\d{1,3})\s*[.):\-–—]\s*\(?([A-H])(?![A-Za-z])/g))if(!(k[1] in key))key[k[1]]=k[2];continue}
+  if(m=l.match(/^(?:correct\s+)?answer\s*[:\-]\s*\(?([A-H])(?![A-Za-z])/i)){if(cur)cur.ans=m[1].toUpperCase();cur=null}
+  else if(m=l.match(/^(\d{1,3})[.)]\s+(.+)/)){cur={n:m[1],q:m[2],o:[]};qs.push(cur)}
+  else if(cur&&(m=l.match(/^(\*)?\(?([A-Ha-h])[.)]\s+(.+?)(\s*\*)?$/))){cur.o.push(m[3]);if(m[4])cur.ans=m[2].toUpperCase()}
+  else if(/^(part|section|unit|chapter)\s+[\divx]+\b/i.test(l))cur=null;
+  else if(cur){if(cur.o.length)cur.o[cur.o.length-1]+=' '+l;else cur.q+=' '+l}}
+ const all=qs.filter(x=>x.o.length>1),good=[];
+ for(const x of all){const i='ABCDEFGH'.indexOf(x.ans||key[x.n]||'?');if(i>=0&&i<x.o.length)good.push([x.q,...x.o.map((o,j)=>j===i?'*'+o:o)].join('\n'))}
+ return good.length?{text:good.join('\n\n'),count:good.length,total:all.length}:null}
+
+function parse(t){t=exam(t)?.text||t;return t.replace(/\r|\uFEFF/g,'').split(/\n\s*\n/).map(block=>{
  let l=block.split('\n').map(s=>s.trim().replace(/^[•●○■-]\s+/,'')).filter(Boolean);
  if(l.length&&l.every(s=>s.startsWith('* ')))l=l.map(s=>s.slice(2));
  if(l.length<2)return null;
@@ -88,7 +105,7 @@ function generate(t){
   if(type==='n'&&others.length<3){const v=+ans.replace(/,/g,'');others=others.concat([v+1,v-1,v+10,v*2].filter(x=>x>=0).map(String))}
   out.push(mc('Fill in the blank: '+s.replace(ans,'_____'),ans,others))}
  return{text:[...done,...out].join('\n\n'),count:out.length}}
-function make(){const r=generate($('t').value);if(!r.count)return alert('No questions could be made. Add full sentences or lines like "Term: definition".');$('t').value=r.text;keep();alert(r.count+' questions made. Check them, then save.')}
+function make(){const e=exam($('t').value);if(e){$('t').value=e.text;keep();return alert(e.count+' questions and answers loaded.')}const r=generate($('t').value);if(!r.count)return alert('No questions could be made. Add full sentences or lines like "Term: definition".');$('t').value=r.text;keep();alert(r.count+' questions made. Check them, then save.')}
 
 async function pdf(buf){pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
  const doc=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise,out=[];
@@ -111,7 +128,7 @@ const inputs=()=>`<label>PDF, Word (.docx), Google Doc or text file<input type="
 <p>Type or import notes, then tap Make questions. You can also write your own: blank line between questions, * on the right answer.</p>
 <textarea id="t" placeholder="What is 2 + 2?&#10;3&#10;*4&#10;5"></textarea>${btn('Make questions from my notes','make()','g')}
 `;
-const put=s=>{const t=$('t');t.value=(t.value.trim()?t.value.trim()+'\n\n':'')+s.trim();keep()};
+const put=s=>{const e=exam(s);if(e){s=e.text;alert(e.count<e.total?'Found answers for '+e.count+' of '+e.total+' questions. The others were left out.':e.count+' questions and answers loaded.')}const t=$('t');t.value=(t.value.trim()?t.value.trim()+'\n\n':'')+s.trim();keep()};
 async function pick(el){const f=el.files[0];if(!f)return;try{if(/\.doc$/i.test(f.name))throw Error('Old .doc files are not supported. Save it as .docx.');put(/\.pdf$/i.test(f.name)?await pdf(await f.arrayBuffer()):/\.docx$/i.test(f.name)?await docx(await f.arrayBuffer()):await f.text())}catch(e){alert('Could not read that file. '+e.message)}el.value=''}
 async function link(){const id=$('link').value.match(/\/d\/([\w-]+)/);if(!id)return alert('Paste a Google Docs link.');
  try{const r=await fetch(`https://docs.google.com/document/d/${id[1]}/export?format=txt`),s=await r.text();
