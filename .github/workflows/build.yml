@@ -11,6 +11,15 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npx cap add android && npx cap sync android
+      - name: App icon
+        run: |
+          res=android/app/src/main/res
+          for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read n s f <<< "$d"
+            convert icon.png -resize ${s}x${s} $res/mipmap-$n/ic_launcher.png
+            convert icon.png -resize ${s}x${s} $res/mipmap-$n/ic_launcher_round.png
+            convert icon.png -resize ${f}x${f} $res/mipmap-$n/ic_launcher_foreground.png
+          done
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
