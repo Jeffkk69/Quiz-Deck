@@ -1,33 +1,20 @@
-# Precision Level
+# Quiz Deck
+Build: push this folder to a GitHub repo, open Actions, download the `quiz-deck-apk` artifact.
+Keep `debug.keystore` in the repo (private repo) so new builds install over old ones without losing quizzes.
 
-A precision spirit level app built with HTML/CSS/JS and packaged as an Android APK using Capacitor.
+## Question format (Google Doc or typed)
+Blank line between questions. Put * on the right answer. Don't use Docs' bullet or numbered lists.
 
-## Files in this repo
+    What is the capital of France?
+    London
+    *Paris
+    Rome
 
-| File | Purpose |
-|------|---------|
-| `www/index.html` | The full app |
-| `icon.png` | App icon (1024×1024 PNG) — place in root folder |
-| `capacitor.config.json` | Capacitor app config |
-| `package.json` | Node dependencies |
-| `.github/workflows/build.yml` | GitHub Actions — auto builds APK on every push |
+    Largest planet?
+    Jupiter
 
-## How to get your APK
+One answer line = flashcard (reveal, then mark yourself).
 
-1. **Push this repo to GitHub**
-2. Go to **Actions** tab
-3. The build runs automatically — takes ~3–5 minutes
-4. When done, click the run → scroll to **Artifacts** → download `precision-level-debug-X`
-5. Unzip and install the `.apk` on your Android device
-
-> Enable "Install from unknown sources" on your phone first (Settings → Security).
-
-## App icon
-
-Place a **1024×1024 PNG** named `icon.png` in the **root** of the repo (same folder as `package.json`).  
-The build will auto-generate all Android icon sizes from it.
-
-## Change app ID
-
-Edit `capacitor.config.json` → `appId` if you want a custom package name  
-(e.g. `com.yourname.level`).
+## Google Docs
+Either File > Download > .docx or .txt, then pick it in the app, or paste a link
+shared as "Anyone with the link".
